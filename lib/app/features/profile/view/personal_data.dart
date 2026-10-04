@@ -196,7 +196,7 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
           state1: _selectedState,
           city: _selectedCity,
         );
-
+        
     if (!mounted) return;
     if (error != null) {
       ScaffoldMessenger.of(
