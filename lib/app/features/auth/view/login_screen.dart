@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import '../../../../core/constants/app_assets.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/custom_button.dart';
 import '../provider/auth_provider.dart';
+
+final _passwordVisibleProvider = StateProvider.autoDispose<bool>(
+  (ref) => false,
+);
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -10,117 +19,179 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _employeeIdController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _employeeIdController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
     ref
         .read(authProvider.notifier)
-        .login(_emailController.text.trim(), _passwordController.text);
+        .login(_employeeIdController.text.trim(), _passwordController.text);
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-
-    if (authState.isRestoring) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    final passwordVisible = ref.watch(_passwordVisibleProvider);
 
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: SingleChildScrollView(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(AppAssets.background, fit: BoxFit.cover),
+          Container(color: AppColors.primary.withValues(alpha: 0.13)),
+          SafeArea(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 60),
-                Icon(
-                  Icons.badge_outlined,
-                  size: 56,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Welcome back',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Sign in with the credentials your company gave you',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 32),
-                TextField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                    ),
-                  ),
-                  onSubmitted: (_) => _submit(),
-                ),
-                if (authState.errorMessage != null) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      authState.errorMessage!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onErrorContainer,
+                const Spacer(flex: 2),
+                Expanded(
+                  flex: 8,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(30),
                       ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                SizedBox(
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: authState.isLoading ? null : _submit,
-                    child: authState.isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Sign in'),
+                    child: SingleChildScrollView(
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Sign in',
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.h2.copyWith(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Sign in to your employee account',
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.bodyText2.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 30),
+                            Text('Employee ID', style: AppTextStyles.label),
+                            const SizedBox(height: 8),
+                            TextFormField(
+                              controller: _employeeIdController,
+                              textInputAction: TextInputAction.next,
+                              keyboardType: TextInputType.text,
+                              autofillHints: const [AutofillHints.username],
+                              decoration: InputDecoration(
+                                hintText: 'Enter your employee ID',
+                                prefixIcon: const Icon(
+                                  Icons.badge_outlined,
+                                  color: AppColors.primary,
+                                ),
+                                filled: true,
+                                fillColor: AppColors.backsurface.withValues(
+                                  alpha: 0.45,
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Enter your employee ID';
+                                }
+                                return null;
+                              },
+                              onFieldSubmitted: (_) =>
+                                  FocusScope.of(context).nextFocus(),
+                            ),
+                            const SizedBox(height: 18),
+                            Text('Password', style: AppTextStyles.label),
+                            const SizedBox(height: 8),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: !passwordVisible,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.password],
+                              decoration: InputDecoration(
+                                hintText: 'Enter your password',
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline,
+                                  color: AppColors.primary,
+                                ),
+                                suffixIcon: IconButton(
+                                  tooltip: passwordVisible
+                                      ? 'Hide password'
+                                      : 'Show password',
+                                  onPressed: () {
+                                    ref
+                                            .read(
+                                              _passwordVisibleProvider.notifier,
+                                            )
+                                            .state =
+                                        !passwordVisible;
+                                  },
+                                  icon: Icon(
+                                    passwordVisible
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                                filled: true,
+                                fillColor: AppColors.backsurface.withValues(
+                                  alpha: 0.45,
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Enter your password';
+                                }
+                                return null;
+                              },
+                              onFieldSubmitted: (_) => _submit(),
+                            ),
+                            if (authState.errorMessage != null) ...[
+                              const SizedBox(height: 16),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  authState.errorMessage!,
+                                  style: AppTextStyles.bodyText2.copyWith(
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 24),
+                            CustomButton(
+                              text: 'Sign in',
+                              onPressed: authState.isLoading ? null : _submit,
+                              isLoading: authState.isLoading,
+                              height: 54,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

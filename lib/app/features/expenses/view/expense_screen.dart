@@ -16,8 +16,6 @@ class ExpenseSummaryScreen extends ConsumerStatefulWidget {
 }
 
 class _ExpenseSummaryScreenState extends ConsumerState<ExpenseSummaryScreen> {
-  int _selectedTab = 0; // 0 = Review, 1 = Approved, 2 = Rejected
-
   @override
   void initState() {
     super.initState();
@@ -31,8 +29,9 @@ class _ExpenseSummaryScreenState extends ConsumerState<ExpenseSummaryScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(expensesProvider);
+    final selectedTab = ref.watch(selectedExpenseTabProvider);
     final tabLists = [state.review, state.approved, state.rejected];
-    final visible = tabLists[_selectedTab];
+    final visible = tabLists[selectedTab];
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -126,25 +125,31 @@ class _ExpenseSummaryScreenState extends ConsumerState<ExpenseSummaryScreen> {
                     _TabChip(
                       label: 'Review',
                       count: state.review.length,
-                      selected: _selectedTab == 0,
+                      selected: selectedTab == 0,
                       color: _purple,
-                      onTap: () => setState(() => _selectedTab = 0),
+                      onTap: () =>
+                          ref.read(selectedExpenseTabProvider.notifier).state =
+                              0,
                     ),
                     const SizedBox(width: 8),
                     _TabChip(
                       label: 'Approved',
                       count: state.approved.length,
-                      selected: _selectedTab == 1,
+                      selected: selectedTab == 1,
                       color: _purple,
-                      onTap: () => setState(() => _selectedTab = 1),
+                      onTap: () =>
+                          ref.read(selectedExpenseTabProvider.notifier).state =
+                              1,
                     ),
                     const SizedBox(width: 8),
                     _TabChip(
                       label: 'Rejected',
                       count: state.rejected.length,
-                      selected: _selectedTab == 2,
+                      selected: selectedTab == 2,
                       color: _purple,
-                      onTap: () => setState(() => _selectedTab = 2),
+                      onTap: () =>
+                          ref.read(selectedExpenseTabProvider.notifier).state =
+                              2,
                     ),
                   ],
                 ),
@@ -220,7 +225,7 @@ class _StatColumn extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         decoration: BoxDecoration(
-          color: AppColors.neutralContainer,
+          color: AppColors.backsurface,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(

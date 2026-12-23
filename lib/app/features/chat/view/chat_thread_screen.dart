@@ -9,7 +9,11 @@ import '../provider/chat_provider.dart';
 /// they're inserted (RLS-checked via the parallel Supabase Auth session,
 /// see the realtime_messages_participant policy).
 class ChatThreadScreen extends ConsumerStatefulWidget {
-  const ChatThreadScreen({super.key, required this.conversationId, required this.title});
+  const ChatThreadScreen({
+    super.key,
+    required this.conversationId,
+    required this.title,
+  });
   final String conversationId;
   final String title;
 
@@ -18,8 +22,6 @@ class ChatThreadScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
-  List<ChatMessage> _messages = [];
-  bool _loading = true;
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   sb.RealtimeChannel? _channel;
@@ -30,7 +32,6 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     if (ref.read(profileProvider).profile == null) {
       ref.read(profileProvider.notifier).fetchProfile();
     }
-    _loadInitialMessages();
     _subscribeToNewMessages();
   }
 
@@ -40,17 +41,6 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadInitialMessages() async {
-    try {
-      final messages = await ref.read(chatProvider.notifier).fetchMessages(widget.conversationId);
-      if (!mounted) return;
-      setState(() { _messages = messages; _loading = false; });
-      _scrollToBottom();
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
   }
 
   /// Subscribes to INSERTs on `messages` for this conversation only.
@@ -77,7 +67,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             // For a small per-conversation message count this is simpler
             // and more correct than trying to reconstruct sender_name
             // client-side from a payload that doesn't include it.
-            _loadInitialMessages();
+            ref.invalidate(chatMessagesProvider(widget.conversationId));
           },
         )
         .subscribe();
@@ -99,51 +89,85 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     // the notify()-to-other-participants side effect keeps firing. The
     // Realtime subscription above is what makes it show up instantly for
     // everyone, including the sender's other open sessions.
-    await ref.read(chatProvider.notifier).sendMessage(widget.conversationId, text);
+    await ref
+        .read(chatProvider.notifier)
+        .sendMessage(widget.conversationId, text);
   }
 
   @override
   Widget build(BuildContext context) {
     final myEmployeeId = ref.watch(profileProvider).profile?.id;
+    final messages = ref.watch(chatMessagesProvider(widget.conversationId));
+    ref.listen(chatMessagesProvider(widget.conversationId), (previous, next) {
+      if (next.hasValue) _scrollToBottom();
+    });
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: Column(
         children: [
           Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(12),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final m = _messages[index];
-                      final isMine = m.senderId == myEmployeeId;
-                      return Align(
-                        alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-                          decoration: BoxDecoration(
-                            color: isMine
-                                ? Theme.of(context).colorScheme.primaryContainer
-                                : Theme.of(context).colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (!isMine)
-                                Text(m.senderName, style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
-                              Text(m.body),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+            child: messages.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Could not load messages.'),
+                    TextButton(
+                      onPressed: () => ref.invalidate(
+                        chatMessagesProvider(widget.conversationId),
+                      ),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+              data: (items) => ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.all(12),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final message = items[index];
+                  final isMine = message.senderId == myEmployeeId;
+                  return Align(
+                    alignment: isMine
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.of(context).size.width * 0.75,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isMine
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!isMine)
+                            Text(
+                              message.senderName,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          Text(message.body),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
           SafeArea(
             child: Padding(

@@ -1,79 +1,89 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../auth/provider/auth_provider.dart';
 
 class _PickableEmployee {
+  const _PickableEmployee({required this.id, required this.fullName});
+
   final String id;
   final String fullName;
-  _PickableEmployee({required this.id, required this.fullName});
 }
+
+final _pickableEmployeesProvider =
+    FutureProvider.autoDispose<List<_PickableEmployee>>((ref) async {
+      final dio = ref.watch(apiClientProvider).dio;
+      final response = await dio.get('/employees/directory');
+      return (response.data['employees'] as List)
+          .map(
+            (json) => _PickableEmployee(
+              id: json['id'] as String,
+              fullName: json['full_name'] as String? ?? '—',
+            ),
+          )
+          .toList();
+    });
 
 /// Fetches the company's employee list and lets the user pick one to start
 /// a chat with. Returns the selected employee's id, or null if cancelled.
-Future<String?> showNewConversationDialog(BuildContext context) async {
+Future<String?> showNewConversationDialog(BuildContext context) {
   return showDialog<String>(
     context: context,
     builder: (context) => const _NewConversationDialogContent(),
   );
 }
 
-class _NewConversationDialogContent extends ConsumerStatefulWidget {
+class _NewConversationDialogContent extends ConsumerWidget {
   const _NewConversationDialogContent();
 
   @override
-  ConsumerState<_NewConversationDialogContent> createState() => _NewConversationDialogContentState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final employees = ref.watch(_pickableEmployeesProvider);
 
-class _NewConversationDialogContentState extends ConsumerState<_NewConversationDialogContent> {
-  List<_PickableEmployee> _employees = [];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final dio = ref.read(apiClientProvider).dio;
-      final response = await dio.get('/employees/directory');
-      final list = (response.data['employees'] as List)
-          .map((j) => _PickableEmployee(id: j['id'] as String, fullName: j['full_name'] as String? ?? '—'))
-          .toList();
-      if (mounted) setState(() { _employees = list; _loading = false; });
-    } on DioException {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('New message'),
       content: SizedBox(
         width: 320,
         height: 400,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _employees.isEmpty
-                ? const Center(child: Text('No coworkers found'))
-                : ListView.builder(
-                    itemCount: _employees.length,
-                    itemBuilder: (context, index) {
-                      final e = _employees[index];
-                      return ListTile(
-                        leading: CircleAvatar(child: Text(e.fullName.isNotEmpty ? e.fullName[0] : '?')),
-                        title: Text(e.fullName),
-                        onTap: () => Navigator.of(context).pop(e.id),
-                      );
-                    },
-                  ),
+        child: employees.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Could not load coworkers.'),
+                TextButton(
+                  onPressed: () => ref.invalidate(_pickableEmployeesProvider),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+          data: (list) => list.isEmpty
+              ? const Center(child: Text('No coworkers found'))
+              : ListView.builder(
+                  itemCount: list.length,
+                  itemBuilder: (context, index) {
+                    final employee = list[index];
+                    return ListTile(
+                      leading: CircleAvatar(
+                        child: Text(
+                          employee.fullName.isNotEmpty
+                              ? employee.fullName[0]
+                              : '?',
+                        ),
+                      ),
+                      title: Text(employee.fullName),
+                      onTap: () => Navigator.of(context).pop(employee.id),
+                    );
+                  },
+                ),
+        ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
       ],
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../provider/task_provider.dart';
 import '../widgets/burnout_card.dart';
@@ -7,6 +8,8 @@ import '../widgets/task_card.dart';
 import '../widgets/task_header.dart';
 import '../widgets/workSummary_card.dart';
 import 'task_detail.dart';
+
+final selectedTaskFilterProvider = StateProvider<String>((ref) => 'All');
 
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
@@ -16,8 +19,6 @@ class TasksScreen extends ConsumerStatefulWidget {
 }
 
 class _TasksScreenState extends ConsumerState<TasksScreen> {
-  String _selectedFilter = 'All';
-
   @override
   void initState() {
     super.initState();
@@ -29,6 +30,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(tasksProvider);
+    final selectedFilter = ref.watch(selectedTaskFilterProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF2F4F7),
@@ -65,7 +67,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                               completedDifference: 4,
                             ),
                             const SizedBox(height: 16),
-                            _buildFilterBar(state.tasks),
+                            _buildFilterBar(state.tasks, selectedFilter),
                             const SizedBox(height: 16),
                             if (state.tasks.isEmpty)
                               const Padding(
@@ -74,7 +76,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                               )
                             else
                               ...state.tasks
-                                  .where((t) => _filterTask(t.status))
+                                  .where(
+                                    (t) =>
+                                        _filterTask(t.status, selectedFilter),
+                                  )
                                   .map(
                                     (task) => TaskCard(
                                       task: task,
@@ -121,17 +126,17 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     );
   }
 
-  bool _filterTask(String status) {
-    if (_selectedFilter == 'All') return true;
-    if (_selectedFilter == 'In Progress' && status == 'in_progress') {
+  bool _filterTask(String status, String selectedFilter) {
+    if (selectedFilter == 'All') return true;
+    if (selectedFilter == 'In Progress' && status == 'in_progress') {
       return true;
     }
-    if (_selectedFilter == 'Finish' && status == 'done') return true;
-    if (_selectedFilter == 'To Do' && status == 'todo') return true;
+    if (selectedFilter == 'Finish' && status == 'done') return true;
+    if (selectedFilter == 'To Do' && status == 'todo') return true;
     return false;
   }
 
-  Widget _buildFilterBar(List tasks) {
+  Widget _buildFilterBar(List tasks, String selectedFilter) {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -141,24 +146,26 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _buildFilterChip('All', tasks.length),
+          _buildFilterChip('All', tasks.length, selectedFilter),
           _buildFilterChip(
             'In Progress',
             tasks.where((t) => t.status == 'in_progress').length,
+            selectedFilter,
           ),
           _buildFilterChip(
             'Finish',
             tasks.where((t) => t.status == 'done').length,
+            selectedFilter,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFilterChip(String label, int count) {
-    final isSelected = _selectedFilter == label;
+  Widget _buildFilterChip(String label, int count, String selectedFilter) {
+    final isSelected = selectedFilter == label;
     return GestureDetector(
-      onTap: () => setState(() => _selectedFilter = label),
+      onTap: () => ref.read(selectedTaskFilterProvider.notifier).state = label,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

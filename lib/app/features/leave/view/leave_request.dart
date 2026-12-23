@@ -16,11 +16,8 @@ class _SubmitLeaveScreenState extends ConsumerState<SubmitLeaveScreen> {
   final TextEditingController contactController = TextEditingController();
   final TextEditingController descriptionController = TextEditingController();
 
-  LeaveType? selectedType;
-  DateTimeRange? selectedDuration;
   String? selectedTaskDelegation;
   String countryCode = 'INA';
-  String? errorMessage;
 
   static const primaryColor = Color(0xFF8C7CFF);
   static const lightPurpleColor = Color(0xFFF3F0FF);
@@ -34,459 +31,495 @@ class _SubmitLeaveScreenState extends ConsumerState<SubmitLeaveScreen> {
     super.dispose();
   }
 
-  void _showCategoryBottomSheet(List<LeaveType> leaveTypes) {
-    LeaveType? tempSelected =
-        selectedType ?? (leaveTypes.isNotEmpty ? leaveTypes.first : null);
+  Future<void> _showCategoryBottomSheet(List<LeaveType> leaveTypes) async {
+    final tempSelected = ValueNotifier<LeaveType?>(
+      ref.read(leaveFormProvider).selectedType ??
+          (leaveTypes.isNotEmpty ? leaveTypes.first : null),
+    );
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Leave Category',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
+    try {
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (context) {
+          return ValueListenableBuilder<LeaveType?>(
+            valueListenable: tempSelected,
+            builder: (context, selected, _) {
+              return Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Leave Category',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Select Leave category',
-                    style: TextStyle(fontSize: 14, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 16),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height * 0.5,
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Select Leave category',
+                      style: TextStyle(fontSize: 14, color: Colors.grey),
                     ),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: leaveTypes.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final type = leaveTypes[index];
-                        final isSelected = tempSelected?.id == type.id;
+                    const SizedBox(height: 16),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(context).size.height * 0.5,
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: leaveTypes.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final type = leaveTypes[index];
+                          final isSelected = selected?.id == type.id;
 
-                        return InkWell(
-                          onTap: () {
-                            setModalState(() {
-                              tempSelected = type;
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? lightPurpleColor
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: isSelected ? primaryColor : borderColor,
+                          return InkWell(
+                            onTap: () => tempSelected.value = type,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  type.name,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
-                                    color: Colors.black87,
-                                  ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? lightPurpleColor
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? primaryColor
+                                      : borderColor,
                                 ),
-                                Container(
-                                  width: 22,
-                                  height: 22,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: isSelected
-                                        ? primaryColor
-                                        : Colors.transparent,
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? primaryColor
-                                          : Colors.grey.shade400,
-                                      width: 2,
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    type.name,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                      color: Colors.black87,
                                     ),
                                   ),
-                                  child: isSelected
-                                      ? const Icon(
-                                          Icons.check,
-                                          size: 14,
-                                          color: Colors.white,
-                                        )
-                                      : null,
-                                ),
-                              ],
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isSelected
+                                          ? primaryColor
+                                          : Colors.transparent,
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? primaryColor
+                                            : Colors.grey.shade400,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: isSelected
+                                        ? const Icon(
+                                            Icons.check,
+                                            size: 14,
+                                            color: Colors.white,
+                                          )
+                                        : null,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(25),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(context),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(25),
+                              ),
+                              side: const BorderSide(color: primaryColor),
                             ),
-                            side: const BorderSide(color: primaryColor),
-                          ),
-                          child: const Text(
-                            'Close Message',
-                            style: TextStyle(
-                              color: primaryColor,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            ref
-                                .read(leaveFormProvider.notifier)
-                                .selectType(tempSelected);
-                            Navigator.pop(context);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(25),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: const Text(
-                            'Submit ',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
+                            child: const Text(
+                              'Close Message',
+                              style: TextStyle(
+                                color: primaryColor,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () {
+                              ref
+                                  .read(leaveFormProvider.notifier)
+                                  .selectType(selected);
+                              Navigator.pop(context);
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryColor,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(25),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: const Text(
+                              'Submit ',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      tempSelected.dispose();
+    }
   }
 
-  void _selectDuration() {
-    DateTime focusedMonth = selectedDuration?.start ?? DateTime.now();
-    DateTime? tempStart = selectedDuration?.start;
-    DateTime? tempEnd = selectedDuration?.end;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  Future<void> _selectDuration() async {
+    final duration = ValueNotifier(
+      _LeaveDurationState(
+        focusedMonth:
+            ref.read(leaveFormProvider).selectedDuration?.start ??
+            DateTime.now(),
+        start: ref.read(leaveFormProvider).selectedDuration?.start,
+        end: ref.read(leaveFormProvider).selectedDuration?.end,
       ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final daysInMonth = DateUtils.getDaysInMonth(
-              focusedMonth.year,
-              focusedMonth.month,
-            );
-            final firstDayOffset =
-                DateTime(focusedMonth.year, focusedMonth.month, 1).weekday % 7;
-
-            final monthNames = [
-              'January',
-              'February',
-              'March',
-              'April',
-              'May',
-              'June',
-              'July',
-              'August',
-              'September',
-              'October',
-              'November',
-              'December',
-            ];
-
-            void onDateTap(DateTime date) {
-              setModalState(() {
-                if (tempStart == null ||
-                    (tempStart != null && tempEnd != null)) {
-                  tempStart = date;
-                  tempEnd = null;
-                } else if (date.isBefore(tempStart!)) {
-                  tempStart = date;
-                } else {
-                  tempEnd = date;
-                }
-              });
-            }
-
-            return Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Leave Duration',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Select Leave Duration',
-                    style: TextStyle(fontSize: 14, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Month Navigation Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      IconButton(
-                        icon: const Icon(
-                          Icons.arrow_back_ios,
-                          size: 18,
-                          color: primaryColor,
-                        ),
-                        onPressed: () {
-                          setModalState(() {
-                            focusedMonth = DateTime(
-                              focusedMonth.year,
-                              focusedMonth.month - 1,
-                            );
-                          });
-                        },
-                      ),
-                      Text(
-                        '${monthNames[focusedMonth.month - 1]} ${focusedMonth.year}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.arrow_forward_ios,
-                          size: 18,
-                          color: primaryColor,
-                        ),
-                        onPressed: () {
-                          setModalState(() {
-                            focusedMonth = DateTime(
-                              focusedMonth.year,
-                              focusedMonth.month + 1,
-                            );
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Days of week header
-                  Row(
-                    children: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-                        .map(
-                          (day) => Expanded(
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              // padding:  EdgeInsets.vertical(8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF2F2F5),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                day,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Days Grid
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: 35,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 7,
-                          mainAxisSpacing: 6,
-                          crossAxisSpacing: 0,
-                        ),
-                    itemBuilder: (context, index) {
-                      final dayNumber = index - firstDayOffset + 1;
-                      if (dayNumber < 1 || dayNumber > daysInMonth) {
-                        return const SizedBox.shrink();
-                      }
-
-                      final currentDate = DateTime(
-                        focusedMonth.year,
-                        focusedMonth.month,
-                        dayNumber,
-                      );
-
-                      final isStart =
-                          tempStart != null &&
-                          DateUtils.isSameDay(currentDate, tempStart);
-                      final isEnd =
-                          tempEnd != null &&
-                          DateUtils.isSameDay(currentDate, tempEnd);
-                      final isInRange =
-                          tempStart != null &&
-                          tempEnd != null &&
-                          currentDate.isAfter(tempStart!) &&
-                          currentDate.isBefore(tempEnd!);
-
-                      Color? bg = Colors.transparent;
-                      BorderRadius shape = BorderRadius.zero;
-
-                      if (isStart && isEnd) {
-                        shape = BorderRadius.circular(20);
-                        bg = primaryColor;
-                      } else if (isStart) {
-                        shape = const BorderRadius.horizontal(
-                          left: Radius.circular(20),
-                        );
-                        bg = primaryColor;
-                      } else if (isEnd) {
-                        shape = const BorderRadius.horizontal(
-                          right: Radius.circular(20),
-                        );
-                        bg = primaryColor;
-                      } else if (isInRange) {
-                        bg = lightPurpleColor;
-                      }
-
-                      return InkWell(
-                        onTap: () => onDateTap(currentDate),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: bg,
-                            borderRadius: shape,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '$dayNumber',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: isStart || isEnd
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: isStart || isEnd
-                                  ? Colors.white
-                                  : Colors.black87,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Actions
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (tempStart != null) {
-                          ref
-                              .read(leaveFormProvider.notifier)
-                              .selectDuration(tempStart!, tempEnd);
-                        }
-                        Navigator.pop(context);
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        'Submit Date',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        side: const BorderSide(color: primaryColor),
-                      ),
-                      child: const Text(
-                        'Close Message',
-                        style: TextStyle(
-                          color: primaryColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
     );
+
+    try {
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (context) {
+          return ValueListenableBuilder<_LeaveDurationState>(
+            valueListenable: duration,
+            builder: (context, selection, _) {
+              final daysInMonth = DateUtils.getDaysInMonth(
+                selection.focusedMonth.year,
+                selection.focusedMonth.month,
+              );
+              final firstDayOffset =
+                  DateTime(
+                    selection.focusedMonth.year,
+                    selection.focusedMonth.month,
+                    1,
+                  ).weekday %
+                  7;
+
+              final monthNames = [
+                'January',
+                'February',
+                'March',
+                'April',
+                'May',
+                'June',
+                'July',
+                'August',
+                'September',
+                'October',
+                'November',
+                'December',
+              ];
+
+              void onDateTap(DateTime date) {
+                if (selection.start == null || selection.end != null) {
+                  duration.value = _LeaveDurationState(
+                    focusedMonth: selection.focusedMonth,
+                    start: date,
+                  );
+                } else if (date.isBefore(selection.start!)) {
+                  duration.value = _LeaveDurationState(
+                    focusedMonth: selection.focusedMonth,
+                    start: date,
+                  );
+                } else {
+                  duration.value = _LeaveDurationState(
+                    focusedMonth: selection.focusedMonth,
+                    start: selection.start,
+                    end: date,
+                  );
+                }
+              }
+
+              return Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Leave Duration',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Select Leave Duration',
+                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Month Navigation Header
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_ios,
+                            size: 18,
+                            color: primaryColor,
+                          ),
+                          onPressed: () {
+                            duration.value = _LeaveDurationState(
+                              focusedMonth: DateTime(
+                                selection.focusedMonth.year,
+                                selection.focusedMonth.month - 1,
+                              ),
+                              start: selection.start,
+                              end: selection.end,
+                            );
+                          },
+                        ),
+                        Text(
+                          '${monthNames[selection.focusedMonth.month - 1]} ${selection.focusedMonth.year}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.arrow_forward_ios,
+                            size: 18,
+                            color: primaryColor,
+                          ),
+                          onPressed: () {
+                            duration.value = _LeaveDurationState(
+                              focusedMonth: DateTime(
+                                selection.focusedMonth.year,
+                                selection.focusedMonth.month + 1,
+                              ),
+                              start: selection.start,
+                              end: selection.end,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Days of week header
+                    Row(
+                      children:
+                          ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+                              .map(
+                                (day) => Expanded(
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                    ),
+                                    // padding:  EdgeInsets.vertical(8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF2F2F5),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      day,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.black87,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Days Grid
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: 35,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 7,
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 0,
+                          ),
+                      itemBuilder: (context, index) {
+                        final dayNumber = index - firstDayOffset + 1;
+                        if (dayNumber < 1 || dayNumber > daysInMonth) {
+                          return const SizedBox.shrink();
+                        }
+
+                        final currentDate = DateTime(
+                          selection.focusedMonth.year,
+                          selection.focusedMonth.month,
+                          dayNumber,
+                        );
+
+                        final isStart =
+                            selection.start != null &&
+                            DateUtils.isSameDay(currentDate, selection.start);
+                        final isEnd =
+                            selection.end != null &&
+                            DateUtils.isSameDay(currentDate, selection.end);
+                        final isInRange =
+                            selection.start != null &&
+                            selection.end != null &&
+                            currentDate.isAfter(selection.start!) &&
+                            currentDate.isBefore(selection.end!);
+
+                        Color? bg = Colors.transparent;
+                        BorderRadius shape = BorderRadius.zero;
+
+                        if (isStart && isEnd) {
+                          shape = BorderRadius.circular(20);
+                          bg = primaryColor;
+                        } else if (isStart) {
+                          shape = const BorderRadius.horizontal(
+                            left: Radius.circular(20),
+                          );
+                          bg = primaryColor;
+                        } else if (isEnd) {
+                          shape = const BorderRadius.horizontal(
+                            right: Radius.circular(20),
+                          );
+                          bg = primaryColor;
+                        } else if (isInRange) {
+                          bg = lightPurpleColor;
+                        }
+
+                        return InkWell(
+                          onTap: () => onDateTap(currentDate),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: bg,
+                              borderRadius: shape,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '$dayNumber',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: isStart || isEnd
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: isStart || isEnd
+                                    ? Colors.white
+                                    : Colors.black87,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Actions
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          final current = duration.value;
+                          if (current.start != null) {
+                            ref
+                                .read(leaveFormProvider.notifier)
+                                .selectDuration(current.start!, current.end);
+                          }
+                          Navigator.pop(context);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryColor,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: const Text(
+                          'Submit Date',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          side: const BorderSide(color: primaryColor),
+                        ),
+                        child: const Text(
+                          'Close Message',
+                          style: TextStyle(
+                            color: primaryColor,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      duration.dispose();
+    }
   }
 
   String _formatDate(DateTime date) {
@@ -496,6 +529,10 @@ class _SubmitLeaveScreenState extends ConsumerState<SubmitLeaveScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(leaveProvider);
+    final formState = ref.watch(leaveFormProvider);
+    final selectedType = formState.selectedType;
+    final selectedDuration = formState.selectedDuration;
+    final errorMessage = formState.errorMessage;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -641,7 +678,7 @@ class _SubmitLeaveScreenState extends ConsumerState<SubmitLeaveScreen> {
                                 child: Text(
                                   selectedDuration == null
                                       ? 'Select Duration'
-                                      : "${_formatDate(selectedDuration!.start)} - ${_formatDate(selectedDuration!.end)}",
+                                      : "${_formatDate(selectedDuration.start)} - ${_formatDate(selectedDuration.end)}",
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: selectedDuration == null
@@ -693,7 +730,7 @@ class _SubmitLeaveScreenState extends ConsumerState<SubmitLeaveScreen> {
                       if (errorMessage != null) ...[
                         const SizedBox(height: 10),
                         Text(
-                          errorMessage!,
+                          errorMessage,
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                             fontSize: 12,
@@ -772,4 +809,12 @@ class _SubmitLeaveScreenState extends ConsumerState<SubmitLeaveScreen> {
       ),
     );
   }
+}
+
+class _LeaveDurationState {
+  const _LeaveDurationState({required this.focusedMonth, this.start, this.end});
+
+  final DateTime focusedMonth;
+  final DateTime? start;
+  final DateTime? end;
 }

@@ -35,14 +35,14 @@ class ExpenseItem {
   });
 
   factory ExpenseItem.fromJson(Map<String, dynamic> json) => ExpenseItem(
-        id: json['id'] as String,
-        amount: (json['amount'] as num).toDouble(),
-        currency: json['currency'] as String? ?? 'USD',
-        status: json['status'] as String,
-        category: json['category'] as String?,
-        receiptUrl: json['receipt_url'] as String?,
-        createdAt: json['created_at'] as String,
-      );
+    id: json['id'] as String,
+    amount: (json['amount'] as num).toDouble(),
+    currency: json['currency'] as String? ?? 'USD',
+    status: json['status'] as String,
+    category: json['category'] as String?,
+    receiptUrl: json['receipt_url'] as String?,
+    createdAt: json['created_at'] as String,
+  );
 }
 
 class ExpensesState {
@@ -61,9 +61,13 @@ class ExpensesState {
   });
 
   // "pending" from the backend maps to "Review" in this design.
-  List<ExpenseItem> get review => expenses.where((e) => e.status == 'pending').toList();
-  List<ExpenseItem> get approved => expenses.where((e) => e.status == 'approved' || e.status == 'reimbursed').toList();
-  List<ExpenseItem> get rejected => expenses.where((e) => e.status == 'rejected').toList();
+  List<ExpenseItem> get review =>
+      expenses.where((e) => e.status == 'pending').toList();
+  List<ExpenseItem> get approved => expenses
+      .where((e) => e.status == 'approved' || e.status == 'reimbursed')
+      .toList();
+  List<ExpenseItem> get rejected =>
+      expenses.where((e) => e.status == 'rejected').toList();
 
   double get totalAmount => expenses.fold(0, (sum, e) => sum + e.amount);
   double get reviewAmount => review.fold(0, (sum, e) => sum + e.amount);
@@ -121,13 +125,17 @@ class ExpensesNotifier extends StateNotifier<ExpensesState> {
     state = state.copyWith(isSubmitting: true, errorMessage: null);
     try {
       final dio = _ref.read(apiClientProvider).dio;
-      await dio.post('/expenses', data: {
-        'amount': amount,
-        if (categoryId != null) 'categoryId': categoryId,
-        if (description != null && description.isNotEmpty) 'description': description,
-        if (receiptBytes != null) 'receiptBase64': base64Encode(receiptBytes),
-        if (receiptExt != null) 'receiptExt': receiptExt,
-      });
+      await dio.post(
+        '/expenses',
+        data: {
+          'amount': amount,
+          if (categoryId != null) 'categoryId': categoryId,
+          if (description != null && description.isNotEmpty)
+            'description': description,
+          if (receiptBytes != null) 'receiptBase64': base64Encode(receiptBytes),
+          if (receiptExt != null) 'receiptExt': receiptExt,
+        },
+      );
       await fetchAll();
       state = state.copyWith(isSubmitting: false);
       return null;
@@ -146,6 +154,10 @@ class ExpensesNotifier extends StateNotifier<ExpensesState> {
   }
 }
 
-final expensesProvider = StateNotifierProvider<ExpensesNotifier, ExpensesState>((ref) {
-  return ExpensesNotifier(ref);
-});
+final expensesProvider = StateNotifierProvider<ExpensesNotifier, ExpensesState>(
+  (ref) {
+    return ExpensesNotifier(ref);
+  },
+);
+
+final selectedExpenseTabProvider = StateProvider<int>((ref) => 0);

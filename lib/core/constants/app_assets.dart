@@ -8,6 +8,8 @@ class AppAssets {
   static const String onboarding3 = 'assets/images/onboard3.png';
   static const String onboarding4 = 'assets/images/onboard4.png';
   static const String onboarding5 = 'assets/images/onboard5.png';
+  static const String splash = 'assets/images/splash.jpeg';
+  static const String appIcon = 'assets/images/app_icon.jpeg';
 
   static const String background = 'assets/images/Backdrop.png';
   // home screen images

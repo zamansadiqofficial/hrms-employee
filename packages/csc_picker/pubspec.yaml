@@ -1,0 +1,16 @@
+name: csc_picker
+description: Country, state, and city picker based on csc_picker 0.2.7.
+version: 0.2.7
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  assets:
+    - lib/assets/

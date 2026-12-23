@@ -4,35 +4,90 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/provider/auth_provider.dart';
 import '../features/auth/view/login_screen.dart';
 import '../features/home/nav_bar.dart';
+import '../features/onboarding/provider/onboarding_provider.dart';
+import '../features/onboarding/views/onboarding_view.dart';
+import '../features/splash/view/splash_screen.dart';
+
+final splashMinimumDurationProvider = FutureProvider<void>((ref) async {
+  await Future<void>.delayed(const Duration(seconds: 3));
+});
 
 final routerProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
-    initialLocation: '/login',
-    refreshListenable: _AuthListenable(ref),
+  final routerListenable = _RouterListenable(ref);
+  final router = GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: routerListenable,
     redirect: (context, state) {
       final auth = ref.read(authProvider);
-      if (auth.isRestoring) return null;
+      final onboarding = ref.read(onboardingCompletedProvider);
+      final splashDelay = ref.read(splashMinimumDurationProvider);
+      final location = state.matchedLocation;
 
-      final isAuthenticated = auth.isAuthenticated;
-      final isGoingToLogin = state.matchedLocation == '/login';
+      if (!splashDelay.hasValue && location != '/splash') {
+        return '/splash';
+      }
 
-      if (!isAuthenticated && !isGoingToLogin) return '/login';
-      if (isAuthenticated && isGoingToLogin) return '/home';
-      return null;
+      if (!splashDelay.hasValue && location == '/splash') {
+        return null;
+      }
+
+      if (auth.isRestoring) {
+        return location == '/splash' ? null : '/splash';
+      }
+
+      if (auth.isAuthenticated) {
+        if (location == '/splash' ||
+            location == '/login' ||
+            location == '/onboarding') {
+          return '/home';
+        }
+        return null;
+      }
+
+      if (onboarding.hasError || onboarding.isLoading) {
+        return location == '/splash' ? null : '/splash';
+      }
+
+      if (location == '/splash') {
+        return onboarding.value == true ? '/login' : '/onboarding';
+      }
+
+      if (location == '/login' || location == '/onboarding') return null;
+      return '/login';
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingView(),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(path: '/home', builder: (context, state) => const HomeShell()),
     ],
   );
+  ref.onDispose(() {
+    router.dispose();
+    routerListenable.dispose();
+  });
+  return router;
 });
 
-class _AuthListenable extends ChangeNotifier {
-  _AuthListenable(this._ref) {
+class _RouterListenable extends ChangeNotifier {
+  _RouterListenable(this._ref) {
     _ref.listen(authProvider, (previous, next) {
       final authChanged = previous?.isAuthenticated != next.isAuthenticated;
-      final restoreFinished = previous?.isRestoring == true && next.isRestoring == false;
+      final restoreFinished =
+          previous?.isRestoring == true && next.isRestoring == false;
       if (authChanged || restoreFinished) notifyListeners();
+    });
+    _ref.listen(onboardingCompletedProvider, (previous, next) {
+      if (previous != next) notifyListeners();
+    });
+    _ref.listen(splashMinimumDurationProvider, (previous, next) {
+      if (previous?.isLoading != next.isLoading) notifyListeners();
     });
   }
 

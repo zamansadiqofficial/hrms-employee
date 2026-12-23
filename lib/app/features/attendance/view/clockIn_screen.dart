@@ -8,6 +8,10 @@ import '../provider/clock_in_area_provider.dart';
 import '../widgets/mapSection.dart';
 import 'selfie_clockIn_screen.dart';
 
+final workScheduleProvider = FutureProvider.autoDispose<WorkSchedule?>(
+  (ref) => ref.watch(attendanceProvider.notifier).fetchMySchedule(),
+);
+
 class ClockInAreaScreen extends ConsumerStatefulWidget {
   const ClockInAreaScreen({super.key});
 
@@ -18,23 +22,10 @@ class ClockInAreaScreen extends ConsumerStatefulWidget {
 class _ClockInAreaScreenState extends ConsumerState<ClockInAreaScreen> {
   Color get _purple => const Color(0xFF6C5DD3);
 
-  WorkSchedule? _schedule;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSchedule());
-  }
-
-  Future<void> _loadSchedule() async {
-    final schedule = await ref.read(attendanceProvider.notifier).fetchMySchedule();
-    if (mounted) setState(() => _schedule = schedule);
-  }
-  
-
   @override
   Widget build(BuildContext context) {
     final areaState = ref.watch(clockInAreaProvider);
+    final schedule = ref.watch(workScheduleProvider).value;
     final profile = ref.watch(profileProvider).profile;
     final now = DateTime.now();
     const months = [
@@ -54,13 +45,10 @@ class _ClockInAreaScreenState extends ConsumerState<ClockInAreaScreen> {
     ];
     final dateLabel = '${now.day} ${months[now.month]} ${now.year}';
 
-    
     final isButtonDisabled =
         areaState.isLoadingLocation ||
         !areaState.isInsideGeofence ||
         areaState.locationError != null;
-    
-        
 
     return Scaffold(
       appBar: AppBar(title: const Text('Clock In Area')),
@@ -164,7 +152,10 @@ class _ClockInAreaScreenState extends ConsumerState<ClockInAreaScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: ScheduleBlock(label: 'CLOCK IN', time: _schedule?.clockInLabel ?? '09:00'),
+                      child: ScheduleBlock(
+                        label: 'CLOCK IN',
+                        time: schedule?.clockInLabel ?? '09:00',
+                      ),
                     ),
                     SizedBox(width: 12),
                     Expanded(

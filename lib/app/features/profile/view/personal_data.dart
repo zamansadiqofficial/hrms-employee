@@ -2,10 +2,29 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:csc_picker/csc_picker.dart';
 import '../models/profile_model.dart';
 import '../provider/profile_provider.dart';
+
+final personalDataFormProvider = StateProvider.autoDispose<PersonalDataForm>(
+  (ref) => const PersonalDataForm(),
+);
+
+class PersonalDataForm {
+  const PersonalDataForm({
+    this.country,
+    this.state,
+    this.city,
+    this.dateOfBirth,
+  });
+
+  final String? country;
+  final String? state;
+  final String? city;
+  final DateTime? dateOfBirth;
+}
 
 class PersonalDetailScreen extends ConsumerStatefulWidget {
   const PersonalDetailScreen({super.key});
@@ -18,10 +37,6 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
   final _fullAddressController = TextEditingController();
-  String? _selectedCountry;
-  String? _selectedState;
-  String? _selectedCity;
-  DateTime? _dateOfBirth;
   bool _initialized = false;
 
   Color get _purple => const Color(0xFF6C5DD3);
@@ -45,15 +60,20 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
   void _hydrateIfNeeded(MyProfile profile) {
     if (_initialized) return;
     _initialized = true;
-    _firstNameController.text = profile.firstName;
-    _lastNameController.text = profile.lastName;
-    _selectedCountry = profile.country;
-    _selectedState = profile.state;
-    _selectedCity = profile.city;
-    _fullAddressController.text = profile.address ?? '';
-    if (profile.dateOfBirth != null) {
-      _dateOfBirth = DateTime.tryParse(profile.dateOfBirth!);
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _firstNameController.text = profile.firstName;
+      _lastNameController.text = profile.lastName;
+      _fullAddressController.text = profile.address ?? '';
+      ref.read(personalDataFormProvider.notifier).state = PersonalDataForm(
+        country: profile.country,
+        state: profile.state,
+        city: profile.city,
+        dateOfBirth: profile.dateOfBirth == null
+            ? null
+            : DateTime.tryParse(profile.dateOfBirth!),
+      );
+    });
   }
 
   // FIXED: Proper File Byte Extraction & Clean Ext Normalization
@@ -149,13 +169,22 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
   }
 
   Future<void> _pickDateOfBirth() async {
+    final dateOfBirth = ref.read(personalDataFormProvider).dateOfBirth;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _dateOfBirth ?? DateTime(2000, 1, 1),
+      initialDate: dateOfBirth ?? DateTime(2000, 1, 1),
       firstDate: DateTime(1950),
       lastDate: DateTime.now(),
     );
-    if (picked != null) setState(() => _dateOfBirth = picked);
+    if (picked != null) {
+      final form = ref.read(personalDataFormProvider);
+      ref.read(personalDataFormProvider.notifier).state = PersonalDataForm(
+        country: form.country,
+        state: form.state,
+        city: form.city,
+        dateOfBirth: picked,
+      );
+    }
   }
 
   String _formatDate(DateTime? date) {
@@ -182,6 +211,7 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
     final confirmed = await _showConfirmSheet();
     if (confirmed != true || !mounted) return;
 
+    final form = ref.read(personalDataFormProvider);
     final fullName = MyProfile.toFullName(
       _firstNameController.text,
       _lastNameController.text,
@@ -191,12 +221,12 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
         .updateProfile(
           fullName: fullName,
           address: _fullAddressController.text.trim(),
-          dateOfBirth: _dateOfBirth?.toIso8601String().substring(0, 10),
-          country: _selectedCountry,
-          state1: _selectedState,
-          city: _selectedCity,
+          dateOfBirth: form.dateOfBirth?.toIso8601String().substring(0, 10),
+          country: form.country,
+          state1: form.state,
+          city: form.city,
         );
-        
+
     if (!mounted) return;
     if (error != null) {
       ScaffoldMessenger.of(
@@ -335,6 +365,7 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(profileProvider);
+    final form = ref.watch(personalDataFormProvider);
     final profile = state.profile;
 
     if (profile == null) {
@@ -464,7 +495,7 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
           _PickerField(
             icon: Icons.calendar_today_outlined,
             purple: _purple,
-            value: _formatDate(_dateOfBirth),
+            value: _formatDate(form.dateOfBirth),
             onTap: _pickDateOfBirth,
           ),
           const SizedBox(height: 14),
@@ -543,20 +574,36 @@ class _ProfileScreenState extends ConsumerState<PersonalDetailScreen> {
           _FieldLabel('Location'),
           CSCPicker(
             layout: Layout.vertical,
-            currentCountry: _selectedCountry,
-            currentState: _selectedState,
-            currentCity: _selectedCity,
-            onCountryChanged: (value) => setState(() {
-              _selectedCountry = value;
-              _selectedState =
-                  null; // reset downstream selections on country change
-              _selectedCity = null;
-            }),
-            onStateChanged: (value) => setState(() {
-              _selectedState = value;
-              _selectedCity = null;
-            }),
-            onCityChanged: (value) => setState(() => _selectedCity = value),
+            currentCountry: form.country,
+            currentState: form.state,
+            currentCity: form.city,
+            onCountryChanged: (value) {
+              ref
+                  .read(personalDataFormProvider.notifier)
+                  .state = PersonalDataForm(
+                country: value,
+                dateOfBirth: form.dateOfBirth,
+              );
+            },
+            onStateChanged: (value) {
+              ref
+                  .read(personalDataFormProvider.notifier)
+                  .state = PersonalDataForm(
+                country: form.country,
+                state: value,
+                dateOfBirth: form.dateOfBirth,
+              );
+            },
+            onCityChanged: (value) {
+              ref
+                  .read(personalDataFormProvider.notifier)
+                  .state = PersonalDataForm(
+                country: form.country,
+                state: form.state,
+                city: value,
+                dateOfBirth: form.dateOfBirth,
+              );
+            },
             dropdownDecoration: BoxDecoration(
               border: Border.all(
                 color: Theme.of(context).colorScheme.outlineVariant,

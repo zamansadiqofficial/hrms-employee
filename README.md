@@ -119,6 +119,8 @@ Each Flutter app's `lib/core/api_client.dart` has `baseUrl` hardcoded to the dep
 | Company Settings | `/company-settings` | Office geofence lat/lng/radius |
 | **Platform Owner only** | `/platform/companies`, `/platform/dashboard/overview` | Create company + first admin together, suspend/activate/delete, platform-wide stats |
 
+**Employee sign-in contract:** the employee app submits `employeeId` and `password` to `POST /auth/login`. The response must include `accessToken`, `refreshToken`, and a `user` object with `id`, `companyId`, `role`, and `email`; the returned email is used to establish the Supabase session required by chat realtime.
+
 **Self-scoping pattern used throughout:** a plain `employee` role often lacks the "view all" permission (e.g. `employee.view`, `reports.view`). Rather than blocking them, list endpoints check for that permission and silently force-scope the query to `req.auth.employeeId` if it's absent — so self-service screens (My Tasks, My Leave, My Expenses, My Payroll) work without over-granting permissions.
 
 ---

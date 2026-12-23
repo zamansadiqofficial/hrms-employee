@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../assets/assets_screen.dart';
 import '../../auth/provider/auth_provider.dart';
+import '../../overtime/view/overtime_screen.dart';
 import '../../payslip/view/payslip_screen.dart';
+import '../../remote_work/view/remote_work_screen.dart';
 import '../provider/profile_provider.dart';
 import 'personal_data.dart';
 
@@ -211,6 +213,29 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
                                                 MaterialPageRoute(
                                                   builder: (context) =>
                                                       const PayrollScreen(),
+                                                ),
+                                              ),
+                                        ),
+                                        _NavRow(
+                                          icon: Icons
+                                              .home_work_outlined,
+                                          label: 'Remote Work',
+                                          onTap: () =>
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (context) =>
+                                                      const RemoteWorkScreen(),
+                                                ),
+                                              ),
+                                        ),
+                                        _NavRow(
+                                          icon: Icons.more_time_outlined,
+                                          label: 'Overtime & Hours',
+                                          onTap: () =>
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (context) =>
+                                                      const OvertimeScreen(),
                                                 ),
                                               ),
                                         ),

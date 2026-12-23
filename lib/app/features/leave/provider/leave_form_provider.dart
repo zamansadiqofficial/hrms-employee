@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'leave_provider.dart';
 
-// Replace dynamic with your actual LeaveType model
 class LeaveFormState {
-  final dynamic selectedType;
+  final LeaveType? selectedType;
   final DateTimeRange? selectedDuration;
   final String? errorMessage;
 
@@ -14,7 +14,7 @@ class LeaveFormState {
   });
 
   LeaveFormState copyWith({
-    dynamic selectedType,
+    LeaveType? selectedType,
     DateTimeRange? selectedDuration,
     String? errorMessage,
     bool clearError = false,
@@ -30,16 +30,13 @@ class LeaveFormState {
 class LeaveFormNotifier extends StateNotifier<LeaveFormState> {
   LeaveFormNotifier() : super(const LeaveFormState());
 
-  void selectType(dynamic type) {
+  void selectType(LeaveType? type) {
     state = state.copyWith(selectedType: type, clearError: true);
   }
 
   void selectDuration(DateTime start, DateTime? end) {
     state = state.copyWith(
-      selectedDuration: DateTimeRange(
-        start: start,
-        end: end ?? start,
-      ),
+      selectedDuration: DateTimeRange(start: start, end: end ?? start),
       clearError: true,
     );
   }
@@ -55,5 +52,5 @@ class LeaveFormNotifier extends StateNotifier<LeaveFormState> {
 
 final leaveFormProvider =
     StateNotifierProvider.autoDispose<LeaveFormNotifier, LeaveFormState>(
-  (ref) => LeaveFormNotifier(),
-);
+      (ref) => LeaveFormNotifier(),
+    );

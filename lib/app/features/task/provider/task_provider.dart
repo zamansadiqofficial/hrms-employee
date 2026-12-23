@@ -48,7 +48,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
     try {
       final dio = _ref.read(apiClientProvider).dio;
       if (completionNote.trim().isNotEmpty) {
-        await dio.post('/tasks/$taskId/comments', data: {'comment': completionNote.trim()});
+        await dio.post(
+          '/tasks/$taskId/comments',
+          data: {'comment': completionNote.trim()},
+        );
       }
       await dio.patch('/tasks/$taskId/status', data: {'status': 'done'});
       await fetchMyTasks();
@@ -69,3 +72,8 @@ class TasksNotifier extends StateNotifier<TasksState> {
 final tasksProvider = StateNotifierProvider<TasksNotifier, TasksState>((ref) {
   return TasksNotifier(ref);
 });
+
+final taskCommentsProvider = FutureProvider.autoDispose
+    .family<List<TaskComment>, String>(
+      (ref, taskId) => ref.watch(tasksProvider.notifier).fetchComments(taskId),
+    );

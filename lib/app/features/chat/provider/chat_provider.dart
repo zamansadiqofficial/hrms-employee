@@ -24,18 +24,25 @@ class ConversationItem {
 
   String get displayTitle {
     if (title != null && title!.isNotEmpty) return title!;
-    if (otherParticipantNames.isNotEmpty) return otherParticipantNames.join(', ');
+    if (otherParticipantNames.isNotEmpty) {
+      return otherParticipantNames.join(', ');
+    }
     return 'Conversation';
   }
 
-  factory ConversationItem.fromJson(Map<String, dynamic> json) => ConversationItem(
+  factory ConversationItem.fromJson(Map<String, dynamic> json) =>
+      ConversationItem(
         id: json['id'] as String,
         isGroup: json['is_group'] as bool? ?? false,
         title: json['title'] as String?,
         lastMessage: json['last_message'] as String?,
         lastMessageAt: json['last_message_at'] as String?,
         unreadCount: json['unread_count'] as int? ?? 0,
-        otherParticipantNames: (json['other_participant_names'] as List?)?.whereType<String>().toList() ?? [],
+        otherParticipantNames:
+            (json['other_participant_names'] as List?)
+                ?.whereType<String>()
+                .toList() ??
+            [],
       );
 }
 
@@ -55,12 +62,12 @@ class ChatMessage {
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
-        id: json['id'] as String,
-        body: json['body'] as String,
-        senderId: json['sender_id'] as String,
-        senderName: json['sender_name'] as String? ?? '—',
-        createdAt: json['created_at'] as String,
-      );
+    id: json['id'] as String,
+    body: json['body'] as String,
+    senderId: json['sender_id'] as String,
+    senderName: json['sender_name'] as String? ?? '—',
+    createdAt: json['created_at'] as String,
+  );
 }
 
 class ChatState {
@@ -68,13 +75,22 @@ class ChatState {
   final String? errorMessage;
   final List<ConversationItem> conversations;
 
-  const ChatState({this.isLoadingConversations = false, this.errorMessage, this.conversations = const []});
+  const ChatState({
+    this.isLoadingConversations = false,
+    this.errorMessage,
+    this.conversations = const [],
+  });
 
   int get unreadCount => conversations.where((n) => n.unreadCount > 0).length;
 
-  ChatState copyWith({bool? isLoadingConversations, String? errorMessage, List<ConversationItem>? conversations}) {
+  ChatState copyWith({
+    bool? isLoadingConversations,
+    String? errorMessage,
+    List<ConversationItem>? conversations,
+  }) {
     return ChatState(
-      isLoadingConversations: isLoadingConversations ?? this.isLoadingConversations,
+      isLoadingConversations:
+          isLoadingConversations ?? this.isLoadingConversations,
       errorMessage: errorMessage,
       conversations: conversations ?? this.conversations,
     );
@@ -93,9 +109,15 @@ class ChatNotifier extends StateNotifier<ChatState> {
       final list = (response.data['conversations'] as List)
           .map((j) => ConversationItem.fromJson(j as Map<String, dynamic>))
           .toList();
-      state = state.copyWith(isLoadingConversations: false, conversations: list);
+      state = state.copyWith(
+        isLoadingConversations: false,
+        conversations: list,
+      );
     } on DioException catch (e) {
-      state = state.copyWith(isLoadingConversations: false, errorMessage: _extractError(e));
+      state = state.copyWith(
+        isLoadingConversations: false,
+        errorMessage: _extractError(e),
+      );
     }
   }
 
@@ -104,9 +126,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<String?> startConversation(String otherEmployeeId) async {
     try {
       final dio = _ref.read(apiClientProvider).dio;
-      final response = await dio.post('/chat/conversations', data: {
-        'participantIds': [otherEmployeeId],
-      });
+      final response = await dio.post(
+        '/chat/conversations',
+        data: {
+          'participantIds': [otherEmployeeId],
+        },
+      );
       return response.data['conversation']['id'] as String;
     } on DioException {
       return null;
@@ -115,7 +140,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   Future<List<ChatMessage>> fetchMessages(String conversationId) async {
     final dio = _ref.read(apiClientProvider).dio;
-    final response = await dio.get('/chat/conversations/$conversationId/messages');
+    final response = await dio.get(
+      '/chat/conversations/$conversationId/messages',
+    );
     return (response.data['messages'] as List)
         .map((j) => ChatMessage.fromJson(j as Map<String, dynamic>))
         .toList();
@@ -124,7 +151,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<bool> sendMessage(String conversationId, String body) async {
     try {
       final dio = _ref.read(apiClientProvider).dio;
-      await dio.post('/chat/conversations/$conversationId/messages', data: {'body': body});
+      await dio.post(
+        '/chat/conversations/$conversationId/messages',
+        data: {'body': body},
+      );
       return true;
     } on DioException {
       return false;
@@ -142,3 +172,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
 final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
   return ChatNotifier(ref);
 });
+
+final chatMessagesProvider = FutureProvider.autoDispose
+    .family<List<ChatMessage>, String>(
+      (ref, conversationId) =>
+          ref.watch(chatProvider.notifier).fetchMessages(conversationId),
+    );

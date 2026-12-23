@@ -11,10 +11,6 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 const _kAccessTokenKey = 'auth_access_token';
 const _kRefreshTokenKey = 'auth_refresh_token';
 
-
-
-
-
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
 
 class AuthNotifier extends StateNotifier<AuthState> {
@@ -43,6 +39,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final newRefreshToken = data['refreshToken'] as String;
 
       final userFromToken = _decodeUserFromJwt(newAccessToken);
+
+      if (userFromToken == null ||
+          userFromToken.role.toLowerCase() != 'employee') {
+        await _clearPersistedTokens();
+        _apiClient.setAccessToken(null);
+        state = const AuthState(isRestoring: false);
+        return;
+      }
 
       await _persistTokens(newAccessToken, newRefreshToken);
       _apiClient.setAccessToken(newAccessToken);
@@ -99,21 +103,49 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.remove(_kRefreshTokenKey);
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(String employeeId, String password) async {
+    if (employeeId.trim().isEmpty || password.isEmpty) {
+      state = const AuthState(
+        isRestoring: false,
+        errorMessage: 'Enter your employee ID and password.',
+      );
+      return;
+    }
+
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final response = await _apiClient.dio.post(
         '/auth/login',
-        data: {'email': email, 'password': password},
+        data: {'employeeId': employeeId, 'password': password},
       );
 
       final data = response.data as Map<String, dynamic>;
       final accessToken = data['accessToken'] as String;
       final refreshToken = data['refreshToken'] as String;
       final userJson = data['user'] as Map<String, dynamic>;
+      final role = userJson['role'] as String;
 
+      if (role.toLowerCase() != 'employee') {
+        state = const AuthState(
+          isRestoring: false,
+          errorMessage:
+              'This app is for employee accounts. Sign in with an employee account.',
+        );
+        return;
+      }
+
+      final email = userJson['email'] as String?;
+      if (email == null || email.isEmpty) {
+        throw const FormatException(
+          'The login response did not include the employee email required to initialize chat.',
+        );
+      }
+
+      await sb.Supabase.instance.client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
       await _persistTokens(accessToken, refreshToken);
-      await sb.Supabase.instance.client.auth.signInWithPassword(email: email, password: password);
       _apiClient.setAccessToken(accessToken);
 
       state = AuthState(
@@ -123,7 +155,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         user: AuthUser(
           id: userJson['id'] as String,
           companyId: userJson['companyId'] as String?,
-          role: userJson['role'] as String,
+          role: role,
         ),
       );
     } on DioException catch (e) {
@@ -133,10 +165,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = AuthState(
         isLoading: false,
         isRestoring: false,
-        errorMessage: serverMessage ?? 'Could not reach the server. Is the backend running?',
+        errorMessage:
+            serverMessage ??
+            'Could not reach the server. Is the backend running?',
       );
     } catch (e) {
-      state = AuthState(isLoading: false, isRestoring: false, errorMessage: 'Unexpected error: $e');
+      state = AuthState(
+        isLoading: false,
+        isRestoring: false,
+        errorMessage: 'Unexpected error: $e',
+      );
     }
   }
 
