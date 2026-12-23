@@ -69,7 +69,7 @@ class ApiClient {
   }
 
   static const String baseUrl =
-      'https://hrmsbackend-production-0d57.up.railway.app/api';
+      'https://hrms-backend-apis-production.up.railway.app/api';
 
   final Dio dio;
 
